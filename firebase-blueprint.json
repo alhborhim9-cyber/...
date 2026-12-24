@@ -1,0 +1,249 @@
+{
+  "entities": {
+    "StudyTask": {
+      "title": "Study Task",
+      "description": "A user-created study task with an adaptive Pomodoro study plan.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Study task title (1 to 120 characters)."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Academic subject label (1 to 40 characters)."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["HIGH", "MEDIUM", "LOW"],
+          "description": "Task priority level."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["TODO", "IN_PROGRESS", "COMPLETED"],
+          "description": "Current workflow state of the study task."
+        },
+        "targetMinutes": {
+          "type": "integer",
+          "description": "Planned total duration in minutes (10 to 480)."
+        },
+        "currentStageIndex": {
+          "type": "integer",
+          "description": "Zero-based index of the active stage."
+        },
+        "completedStagesCount": {
+          "type": "integer",
+          "description": "Number of finished study plan stages."
+        },
+        "stages": {
+          "type": "array",
+          "description": "Ordered list of Pomodoro plan stages (up to 20)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional study notes or AI summary (up to 1000 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "subject",
+        "priority",
+        "status",
+        "targetMinutes",
+        "currentStageIndex",
+        "completedStagesCount",
+        "stages",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudySessionLog": {
+      "title": "Study Session Log",
+      "description": "A completed Pomodoro focus or review session recorded for analytics and streaks.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Optional associated task document ID."
+        },
+        "taskTitle": {
+          "type": "string",
+          "description": "Title of the studied task."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject category for analytics grouping."
+        },
+        "stageType": {
+          "type": "string",
+          "enum": ["PREP", "STUDY", "SHORT_BREAK", "LONG_BREAK", "REVIEW"],
+          "description": "Pomodoro stage type completed."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Completed session duration in minutes (1 to 180)."
+        },
+        "dayKey": {
+          "type": "string",
+          "description": "Local calendar day key in YYYY-MM-DD format."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server completion timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "taskTitle",
+        "subject",
+        "stageType",
+        "durationMinutes",
+        "dayKey",
+        "createdAt"
+      ]
+    },
+    "TimerPreferences": {
+      "title": "Timer Preferences",
+      "description": "Custom Pomodoro durations and app preferences stored per user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "prepMinutes": {
+          "type": "integer",
+          "description": "Preparation stage duration in minutes (1 to 15)."
+        },
+        "studyMinutes": {
+          "type": "integer",
+          "description": "Focus study session duration in minutes (5 to 90)."
+        },
+        "shortBreakMinutes": {
+          "type": "integer",
+          "description": "Short break duration in minutes (1 to 30)."
+        },
+        "longBreakMinutes": {
+          "type": "integer",
+          "description": "Long break duration in minutes (5 to 60)."
+        },
+        "reviewMinutes": {
+          "type": "integer",
+          "description": "Final review duration in minutes (2 to 30)."
+        },
+        "dailyGoalMinutes": {
+          "type": "integer",
+          "description": "Daily study target in minutes (15 to 600)."
+        },
+        "autoAdvance": {
+          "type": "boolean",
+          "description": "Automatically advance to the next stage when the timer completes."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Play an alert sound when a stage ends."
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "Use dark mode theme."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "prepMinutes",
+        "studyMinutes",
+        "shortBreakMinutes",
+        "longBreakMinutes",
+        "reviewMinutes",
+        "dailyGoalMinutes",
+        "autoAdvance",
+        "soundEnabled",
+        "darkMode",
+        "updatedAt"
+      ]
+    },
+    "SavedQuiz": {
+      "title": "Saved Quiz Result",
+      "description": "Score record from an AI-generated practice quiz.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "topic": {
+          "type": "string",
+          "description": "Quiz topic label."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject category."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Correct answers count (0 to 20)."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total questions in the quiz (1 to 20)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server completion timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "topic",
+        "subject",
+        "score",
+        "totalQuestions",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTask" },
+      "description": "User-isolated study tasks and their Pomodoro study plan stages."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySessionLog" },
+      "description": "Completed study session history used for streaks and weekly charts."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/TimerPreferences" },
+      "description": "User timer customization and theme preferences."
+    },
+    "/users/{userId}/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/SavedQuiz" },
+      "description": "Saved practice quiz attempt scores."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "StudyFlow",
+  "description": "Pomodoro study planner with automatic study stages, progress analytics, and an AI study assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

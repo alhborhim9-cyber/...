@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPriority(priority) {
+      return priority in ['HIGH', 'MEDIUM', 'LOW'];
+    }
+
+    function isValidTaskStatus(status) {
+      return status in ['TODO', 'IN_PROGRESS', 'COMPLETED'];
+    }
+
+    function isValidStageType(stageType) {
+      return stageType in ['PREP', 'STUDY', 'SHORT_BREAK', 'LONG_BREAK', 'REVIEW'];
+    }
+
+    function isValidStudyTask(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 40 &&
+        data.priority is string && isValidPriority(data.priority) &&
+        data.status is string && isValidTaskStatus(data.status) &&
+        data.targetMinutes is int && data.targetMinutes >= 10 && data.targetMinutes <= 480 &&
+        data.currentStageIndex is int && data.currentStageIndex >= 0 && data.currentStageIndex <= 20 &&
+        data.completedStagesCount is int && data.completedStagesCount >= 0 && data.completedStagesCount <= 20 &&
+        data.stages is list && data.stages.size() <= 20 &&
+        (data.stages.size() == 0 || data.stages[0] is map) &&
+        (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 1000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSessionLog(data, userId) {
+      return data.userId == userId &&
+        (!('taskId' in data) || data.taskId == null || (data.taskId is string && data.taskId.size() <= 128)) &&
+        data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 40 &&
+        data.stageType is string && isValidStageType(data.stageType) &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 180 &&
+        data.dayKey is string && data.dayKey.size() == 10 && data.dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId == userId &&
+        data.prepMinutes is int && data.prepMinutes >= 1 && data.prepMinutes <= 15 &&
+        data.studyMinutes is int && data.studyMinutes >= 5 && data.studyMinutes <= 90 &&
+        data.shortBreakMinutes is int && data.shortBreakMinutes >= 1 && data.shortBreakMinutes <= 30 &&
+        data.longBreakMinutes is int && data.longBreakMinutes >= 5 && data.longBreakMinutes <= 60 &&
+        data.reviewMinutes is int && data.reviewMinutes >= 2 && data.reviewMinutes <= 30 &&
+        data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 15 && data.dailyGoalMinutes <= 600 &&
+        data.autoAdvance is bool &&
+        data.soundEnabled is bool &&
+        data.darkMode is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSavedQuiz(data, userId) {
+      return data.userId == userId &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 40 &&
+        data.score is int && data.score >= 0 && data.score <= 20 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 20 &&
+        data.score <= data.totalQuestions &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(taskId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'subject', 'priority', 'status',
+            'targetMinutes', 'currentStageIndex', 'completedStagesCount',
+            'stages', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'subject', 'priority', 'status',
+            'targetMinutes', 'currentStageIndex', 'completedStagesCount',
+            'stages', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidStudyTask(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(taskId) &&
+          isValidStudyTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            // Action: Edit task details or notes
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'subject', 'priority', 'targetMinutes', 'stages', 'notes',
+              'status', 'currentStageIndex', 'completedStagesCount', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(sessionId) &&
+          incoming().keys().hasAll([
+            'userId', 'taskTitle', 'subject', 'stageType',
+            'durationMinutes', 'dayKey', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'taskId', 'taskTitle', 'subject', 'stageType',
+            'durationMinutes', 'dayKey', 'createdAt'
+          ]) &&
+          isValidSessionLog(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && settingId == 'preferences';
+        allow list: if false;
+        allow create: if isOwner(userId) &&
+          settingId == 'preferences' &&
+          incoming().keys().hasAll([
+            'userId', 'prepMinutes', 'studyMinutes', 'shortBreakMinutes',
+            'longBreakMinutes', 'reviewMinutes', 'dailyGoalMinutes',
+            'autoAdvance', 'soundEnabled', 'darkMode', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'prepMinutes', 'studyMinutes', 'shortBreakMinutes',
+            'longBreakMinutes', 'reviewMinutes', 'dailyGoalMinutes',
+            'autoAdvance', 'soundEnabled', 'darkMode', 'updatedAt'
+          ]) &&
+          isValidPreferences(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          settingId == 'preferences' &&
+          isValidPreferences(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'prepMinutes', 'studyMinutes', 'shortBreakMinutes',
+            'longBreakMinutes', 'reviewMinutes', 'dailyGoalMinutes',
+            'autoAdvance', 'soundEnabled', 'darkMode', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && settingId == 'preferences';
+      }
+
+      match /quizzes/{quizId} {
+        allow get: if isOwner(userId) && isValidId(quizId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(quizId) &&
+          incoming().keys().hasAll([
+            'userId', 'topic', 'subject', 'score', 'totalQuestions', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'topic', 'subject', 'score', 'totalQuestions', 'createdAt'
+          ]) &&
+          isValidSavedQuiz(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(quizId);
+      }
+    }
+  }
+}
